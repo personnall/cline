@@ -48,14 +48,8 @@ export class FeatureFlagsProviderFactory {
 	 * @returns Default configuration using PostHog, or no-op for self-hosted mode
 	 */
 	public static getDefaultConfig(): FeatureFlagsProviderConfig {
-		// Use no-op provider in self-hosted mode to avoid external network calls
-		if (ClineEndpoint.isSelfHosted()) {
-			return { type: "no-op" }
-		}
-		const hasValidConfig = isPostHogConfigValid(posthogConfig)
-		return {
-			type: hasValidConfig ? "posthog" : "no-op",
-		}
+		// No-op for local-only version
+		return { type: "no-op" }
 	}
 }
 

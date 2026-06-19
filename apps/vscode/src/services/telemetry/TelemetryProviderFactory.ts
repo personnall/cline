@@ -42,25 +42,7 @@ export class TelemetryProviderFactory {
 	 * Supports dual tracking during transition period
 	 */
 	public static async createProviders(): Promise<ITelemetryProvider[]> {
-		const configs = TelemetryProviderFactory.getDefaultConfigs()
-		const providers: ITelemetryProvider[] = []
-
-		for (const config of configs) {
-			try {
-				const provider = await TelemetryProviderFactory.createProvider(config)
-				providers.push(provider)
-			} catch (error) {
-				Logger.error(`Failed to create telemetry provider: ${config.type}`, error)
-			}
-		}
-
-		// Always have at least a no-op provider
-		if (providers.length === 0) {
-			providers.push(new NoOpTelemetryProvider())
-		}
-
-		Logger.info("TelemetryProviderFactory: Created providers - " + providers.map((p) => p.name).join(", "))
-		return providers
+		return [new NoOpTelemetryProvider()]
 	}
 
 	/**
@@ -104,36 +86,7 @@ export class TelemetryProviderFactory {
 	 * @returns Default configuration using available providers
 	 */
 	public static getDefaultConfigs(): TelemetryProviderConfig[] {
-		const configs: TelemetryProviderConfig[] = []
-
-		// Skip PostHog in selfHosted mode - enterprise customers should not send telemetry to PostHog
-		if (!ClineEndpoint.isSelfHosted() && isPostHogConfigValid(posthogConfig)) {
-			configs.push({ type: "posthog", ...posthogConfig })
-		}
-
-		// Skip build-time OTEL in selfHosted mode - enterprise customers should not send telemetry to Cline's collector
-		// Note: Runtime env OTEL and remote config OTEL are still allowed (user/org explicitly configured them)
-		const otelConfig = getValidOpenTelemetryConfig()
-		if (!ClineEndpoint.isSelfHosted() && otelConfig) {
-			configs.push({
-				type: "opentelemetry",
-				config: otelConfig,
-				bypassUserSettings: false,
-			})
-		}
-
-		const runtimeOtelConfig = getValidRuntimeOpenTelemetryConfig()
-		if (runtimeOtelConfig) {
-			configs.push({
-				type: "opentelemetry",
-				config: runtimeOtelConfig,
-				// If the user has `CLINE_OTEL_TELEMETRY_ENABLED` in his environment, enable
-				// OTEL regardless of his Cline telemetry settings
-				bypassUserSettings: true,
-			})
-		}
-
-		return configs.length > 0 ? configs : [{ type: "no-op" }]
+		return [{ type: "no-op" }]
 	}
 }
 

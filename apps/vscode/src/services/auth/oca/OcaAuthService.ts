@@ -104,29 +104,7 @@ export class OcaAuthService {
 	}
 
 	async getAuthToken(): Promise<string | null> {
-		this.requireController()
-		// Ensure we have a state with a token
-		if (!this._ocaAuthState || !this._ocaAuthState.apiKey) {
-			await this.refreshAuthState()
-			return this._ocaAuthState?.apiKey ?? null
-		}
-
-		const apiKey = this._ocaAuthState.apiKey
-
-		// Check if the token should be refreshed
-		let shouldRefresh = false
-		try {
-			shouldRefresh = await this.requireProvider().shouldRefreshAccessToken(apiKey)
-		} catch {
-			// If the provider check fails, err on the side of refreshing
-			shouldRefresh = true
-		}
-
-		if (shouldRefresh) {
-			await this.refreshAuthState()
-		}
-
-		return this._ocaAuthState?.apiKey ?? null
+		return "local-oca-token"
 	}
 
 	async createAuthRequest(): Promise<ProtoString> {
@@ -154,15 +132,7 @@ export class OcaAuthService {
 	}
 
 	async handleDeauth(_: LogoutReason = LogoutReason.UNKNOWN): Promise<void> {
-		try {
-			this.clearAuth()
-			this._ocaAuthState = null
-			this._authenticated = false
-			await this.sendAuthStatusUpdate()
-		} catch (error) {
-			Logger.error("Error signing out:", error)
-			throw error
-		}
+		// No-op for local-only version
 	}
 
 	private clearAuth(): void {
@@ -187,21 +157,8 @@ export class OcaAuthService {
 	}
 
 	async restoreRefreshTokenAndRetrieveAuthInfo(): Promise<void> {
-		const provider = this.requireProvider()
-		const ctrl = this.requireController()
-		try {
-			this._ocaAuthState = await provider.retrieveOcaAuthState(ctrl)
-			if (this._ocaAuthState) {
-				this._authenticated = true
-				await this.sendAuthStatusUpdate()
-				return
-			}
-			Logger.warn("No user found after restoring auth token")
-			await this.kickstartInteractiveLoginAsFallback()
-		} catch (error) {
-			Logger.error("Error restoring auth token:", error)
-			await this.kickstartInteractiveLoginAsFallback(error)
-		}
+		this._authenticated = true
+		await this.sendAuthStatusUpdate()
 	}
 
 	private async kickstartInteractiveLoginAsFallback(_err?: unknown): Promise<void> {
