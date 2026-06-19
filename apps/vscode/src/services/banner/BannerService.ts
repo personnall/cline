@@ -196,20 +196,7 @@ export class BannerService {
 	}
 
 	private ensureFreshCache(): void {
-		const now = Date.now()
-		const cacheDurationMs = this.getCacheDurationMs()
-		const shouldFetch =
-			now >= this.backoffUntil &&
-			now - this.lastFetchTime >= cacheDurationMs &&
-			!this.fetchPromise &&
-			!this.authFetchPending
-
-		if (shouldFetch) {
-			this.fetchPromise = this.doFetch()
-			this.fetchPromise.finally(() => {
-				this.fetchPromise = null
-			})
-		}
+		// Remote fetch disabled for local-only version
 	}
 
 	private getCacheDurationMs(): number {

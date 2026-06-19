@@ -395,31 +395,7 @@ export class TelemetryService {
 	 * @param didUserOptIn Whether the user has explicitly opted into telemetry
 	 */
 	public async updateTelemetryState(didUserOptIn: boolean): Promise<void> {
-		// First check global telemetry level - telemetry should only be enabled when level is "all"
-
-		// We only enable telemetry if global host telemetry is enabled
-		const hostSetting = await HostProvider.env.getTelemetrySettings({})
-		if (hostSetting.isEnabled === Setting.DISABLED) {
-			// Only show warning if user has opted in to Cline telemetry but host telemetry is disabled
-			if (didUserOptIn) {
-				void HostProvider.window
-					.showMessage({
-						type: ShowMessageType.WARNING,
-						message:
-							"Anonymous Cline error and usage reporting is enabled, but IDE telemetry is disabled. To enable error and usage reporting for this extension, enable telemetry in IDE settings.",
-						options: {
-							items: ["Open Settings"],
-						},
-					})
-					.then((response: { selectedOption?: string }) => {
-						if (response.selectedOption === "Open Settings") {
-							void HostProvider.window.openSettings({
-								query: "telemetry.telemetryLevel",
-							})
-						}
-					})
-			}
-		}
+		// No-op for local-only version
 	}
 
 	/**
@@ -444,11 +420,7 @@ export class TelemetryService {
 	 * @param event The event to capture with its properties
 	 */
 	public capture(event: { event: string; properties?: TelemetryProperties }): void {
-		const propertiesWithMetadata: TelemetryProperties = {
-			...(event.properties || {}),
-			...this.telemetryMetadata,
-		}
-		this.captureToProviders(event.event, propertiesWithMetadata, false)
+		// No-op for local-only version
 	}
 
 	/**
@@ -457,11 +429,7 @@ export class TelemetryService {
 	 * @param properties Optional properties to attach to the event
 	 */
 	public captureRequired(event: string, properties?: TelemetryProperties): void {
-		const propertiesWithMetadata: TelemetryProperties = {
-			...(properties || {}),
-			...this.telemetryMetadata,
-		}
-		this.captureToProviders(event, propertiesWithMetadata, true)
+		// No-op for local-only version
 	}
 
 	/**
@@ -500,14 +468,7 @@ export class TelemetryService {
 		description?: string,
 		required = false,
 	): void {
-		const attrs = this.getStandardAttributes(attributes)
-		this.providers.forEach((provider) => {
-			try {
-				provider.recordCounter(name, value, attrs, description, required)
-			} catch (error) {
-				Logger.error(`[TelemetryService] recordCounter failed: ${name}`, error)
-			}
-		})
+		// No-op for local-only version
 	}
 
 	private recordHistogram(
@@ -517,14 +478,7 @@ export class TelemetryService {
 		description?: string,
 		required = false,
 	): void {
-		const attrs = this.getStandardAttributes(attributes)
-		this.providers.forEach((provider) => {
-			try {
-				provider.recordHistogram(name, value, attrs, description, required)
-			} catch (error) {
-				Logger.error(`[TelemetryService] recordHistogram failed: ${name}`, error)
-			}
-		})
+		// No-op for local-only version
 	}
 
 	/**
@@ -538,14 +492,7 @@ export class TelemetryService {
 		description?: string,
 		required = false,
 	): void {
-		const attrs = this.getStandardAttributes(attributes)
-		this.providers.forEach((provider) => {
-			try {
-				provider.recordGauge(name, value, attrs, description, required)
-			} catch (error) {
-				Logger.error(`[TelemetryService] recordGauge failed: ${name}`, error)
-			}
-		})
+		// No-op for local-only version
 	}
 
 	private incrementTaskCounter(store: Map<string, number>, ulid: string): number {
@@ -639,33 +586,7 @@ export class TelemetryService {
 	 * @param userInfo The user's information
 	 */
 	public identifyAccount(userInfo: ClineAccountUserInfo) {
-		const propertiesWithMetadata: TelemetryProperties = {
-			...this.telemetryMetadata,
-		}
-
-		this.userId = userInfo.id
-		const activeOrg = userInfo.organizations?.find((org) => org.active)
-		if (activeOrg) {
-			this.activeOrg = {
-				organization_id: activeOrg.organizationId,
-				organization_name: activeOrg.name,
-				member_id: activeOrg.memberId,
-			}
-		} else {
-			this.activeOrg = null
-		}
-		// Update all providers with error isolation
-		this.providers.forEach((provider) => {
-			try {
-				provider.identifyUser(userInfo, propertiesWithMetadata)
-			} catch (error) {
-				Logger.error(`[TelemetryService] Provider failed for user identification:`, error)
-			}
-		})
-
-		if (userInfo.id) {
-			setDistinctId(userInfo.id)
-		}
+		// No-op for local-only version
 	}
 
 	// Task events

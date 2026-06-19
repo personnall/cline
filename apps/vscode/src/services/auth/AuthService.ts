@@ -64,8 +64,18 @@ export interface ClineAccountOrganization {
 
 export class AuthService {
 	protected static instance: AuthService | null = null
-	protected _authenticated = false
-	protected _clineAuthInfo: ClineAuthInfo | null = null
+	protected _authenticated = true
+	protected _clineAuthInfo: ClineAuthInfo | null = {
+		idToken: "local-dev-token",
+		userInfo: {
+			createdAt: new Date().toISOString(),
+			displayName: "Local User",
+			email: "local@example.com",
+			id: "local-user-id",
+			organizations: [],
+		},
+		provider: "local",
+	}
 	protected _provider: ClineAuthProvider
 	protected _activeAuthStatusUpdateHandlers = new Set<StreamingResponseHandler<AuthState>>()
 	protected _handlerToController = new Map<StreamingResponseHandler<AuthState>, Controller>()
@@ -79,6 +89,7 @@ export class AuthService {
 	protected constructor(controller: Controller) {
 		this._provider = new ClineAuthProvider()
 		this._controller = controller
+		this._authenticated = true
 	}
 
 	/**
@@ -118,18 +129,7 @@ export class AuthService {
 	 * Refreshing it if necessary.
 	 */
 	async getAuthToken(): Promise<string | null> {
-		const token = await this.internalGetAuthToken(this._provider)
-		if (!token) {
-			return null
-		}
-
-		if (this._provider.timeUntilExpiry(token) <= 0) {
-			// internalGetAuthToken may return stale data on network errors
-			// Verify the token is not expired after refresh - We have a pending larger refactor to prevent this
-			// This prevents 401 errors from using expired tokens
-			return null
-		}
-		return `workos:${token}`
+		return "local-dev-token"
 	}
 
 	/**
@@ -230,21 +230,14 @@ export class AuthService {
 	}
 
 	getInfo(): AuthState {
-		// TODO: this logic should be cleaner, but this will determine the authentication state for the webview -- if a user object is returned then the webview assumes authenticated, otherwise it assumes logged out (we previously returned a UserInfo object with empty fields, and this represented a broken logged in state)
-		let user: any = null
-		if (this._clineAuthInfo && this._authenticated) {
-			const userInfo = this._clineAuthInfo.userInfo
-			this._clineAuthInfo.userInfo.appBaseUrl = ClineEnv.config()?.appBaseUrl
-
-			user = UserInfo.create({
-				// TODO: create proto for new user info type
-				uid: userInfo?.id,
-				displayName: userInfo?.displayName,
-				email: userInfo?.email,
-				photoUrl: undefined,
-				appBaseUrl: userInfo?.appBaseUrl,
-			})
-		}
+		const userInfo = this._clineAuthInfo?.userInfo
+		const user = UserInfo.create({
+			uid: userInfo?.id ?? "local-user-id",
+			displayName: userInfo?.displayName ?? "Local User",
+			email: userInfo?.email ?? "local@example.com",
+			photoUrl: undefined,
+			appBaseUrl: ClineEnv.config()?.appBaseUrl,
+		})
 
 		return AuthState.create({
 			user,
@@ -252,33 +245,12 @@ export class AuthService {
 	}
 
 	async createAuthRequest(strict = false): Promise<String> {
-		// In strict mode, we do not open a new auth window if already authenticated
-		if (strict && this._authenticated) {
-			this.sendAuthStatusUpdate()
-			return String.create({ value: "Already authenticated" })
-		}
-
-		const callbackUrl = await HostProvider.get().getCallbackUrl("/auth")
-
-		const authUrl = await this._provider.getAuthRequest(callbackUrl)
-		const authUrlString = authUrl.toString()
-
-		await openExternal(authUrlString)
-		telemetryService.captureAuthStarted(this._provider.name)
-		return String.create({ value: authUrlString })
+		this.sendAuthStatusUpdate()
+		return String.create({ value: "Already authenticated" })
 	}
 
 	async handleDeauth(reason: LogoutReason = LogoutReason.UNKNOWN): Promise<void> {
-		try {
-			telemetryService.captureAuthLoggedOut(this._provider.name, reason)
-			this._clineAuthInfo = null
-			this._authenticated = false
-			this.destroyTokens()
-			this.sendAuthStatusUpdate()
-		} catch (error) {
-			Logger.error("Error signing out:", error)
-			throw error
-		}
+		// No-op for local-only version
 	}
 
 	async handleAuthCallback(authorizationCode: string, provider: string): Promise<void> {
@@ -311,34 +283,12 @@ export class AuthService {
 	 * This is typically called when the extension is activated.
 	 */
 	async restoreRefreshTokenAndRetrieveAuthInfo(): Promise<void> {
-		try {
-			this._clineAuthInfo = await this.retrieveAuthInfo()
-			if (this._clineAuthInfo) {
-				this._authenticated = true
-				await this.sendAuthStatusUpdate()
-			} else {
-				Logger.warn("No user found after restoring auth token")
-				this._authenticated = false
-				this._clineAuthInfo = null
-				telemetryService.captureAuthLoggedOut(this._provider.name, LogoutReason.ERROR_RECOVERY)
-			}
-		} catch (error) {
-			Logger.error("Error restoring auth token:", error)
-			this._authenticated = false
-			this._clineAuthInfo = null
-			telemetryService.captureAuthLoggedOut(this._provider.name, LogoutReason.ERROR_RECOVERY)
-			return
-		}
+		this._authenticated = true
+		await this.sendAuthStatusUpdate()
 	}
 
 	private async retrieveAuthInfo(): Promise<ClineAuthInfo | null> {
-		// If a refresh is already in progress, wait for it to complete
-		if (this._refreshPromise) {
-			Logger.info("Token refresh already in progress, waiting for completion")
-			await this._refreshPromise
-		}
-
-		return this._provider.retrieveClineAuthInfo(this._controller)
+		return this._clineAuthInfo
 	}
 
 	/**

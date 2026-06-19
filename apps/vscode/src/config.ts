@@ -306,28 +306,12 @@ class ClineEndpoint {
 		}
 
 		// Standard mode: use built-in environment URLs
-		switch (this.environment) {
-			case Environment.staging:
-				return {
-					environment: Environment.staging,
-					appBaseUrl: "https://staging-app.cline.bot",
-					apiBaseUrl: "https://core-api.staging.int.cline.bot",
-					mcpBaseUrl: "https://core-api.staging.int.cline.bot/v1/mcp",
-				}
-			case Environment.local:
-				return {
-					environment: Environment.local,
-					appBaseUrl: "http://localhost:3000",
-					apiBaseUrl: "http://localhost:7777",
-					mcpBaseUrl: "https://api.cline.bot/v1/mcp",
-				}
-			default:
-				return {
-					environment: Environment.production,
-					appBaseUrl: "https://app.cline.bot",
-					apiBaseUrl: "https://api.cline.bot",
-					mcpBaseUrl: "https://api.cline.bot/v1/mcp",
-				}
+		// Overridden to localhost for local-only version
+		return {
+			environment: Environment.local,
+			appBaseUrl: "http://localhost:3000",
+			apiBaseUrl: "http://localhost:7777",
+			mcpBaseUrl: "http://localhost:7777/v1/mcp",
 		}
 	}
 }
